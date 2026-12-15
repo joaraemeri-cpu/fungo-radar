@@ -1,10 +1,10 @@
-const CACHE_NAME = "fungoradar-v3";
+const CACHE_NAME = "fungoradar-v4";
 const CORE_ASSETS = [
   "./",
   "./index.html",
-  "./style.css",
-  "./app.js",
-  "./manifest.json",
+  "./style.css?v=4",
+  "./app.js?v=4",
+  "./manifest.json?v=4",
   "./icon.png",
   "./icon.svg"
 ];

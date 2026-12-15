@@ -6,16 +6,16 @@
   <title>FungoRadar Emilia-Romagna</title>
 
   <!-- Configurazione PWA per Android e iPhone -->
-  <link rel="manifest" href="manifest.json" />
+  <link rel="manifest" href="manifest.json?v=4" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icon.png" />
   <meta name="theme-color" content="#1b271e" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="FungoRadar" />
 
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=4" />
 </head>
 <body>
   <header class="topbar">
@@ -57,10 +57,8 @@
     <div id="map"></div>
     <div id="loading-pill" class="loading-pill">Scarico dati meteo...</div>
 
-    <!-- Pulsante per aggiungere una fungaia segreta -->
     <button id="btn-add-spot" class="fab-btn" type="button">⭐ + Fungaia</button>
 
-    <!-- Banner guida quando si sceglie il punto sulla mappa -->
     <div id="pick-banner" class="pick-banner hidden">
       <span>Tocca un punto sulla mappa per salvare la fungaia segreta</span>
       <div class="pick-actions">
@@ -69,7 +67,6 @@
       </div>
     </div>
 
-    <!-- Scheda zona -->
     <section id="zone-card" class="zone-card hidden" aria-live="polite">
       <button id="close-card" class="close-btn" aria-label="Chiudi scheda">✕</button>
 
@@ -117,7 +114,6 @@
     </section>
   </main>
 
-  <!-- Finestra per salvare una nuova fungaia segreta -->
   <div id="spot-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
     <div class="modal-box">
       <h3>⭐ Nuova Fungaia Segreta</h3>
@@ -149,7 +145,6 @@
     </div>
   </div>
 
-  <!-- Biglietto di Natale personalizzato -->
   <div id="gift-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
     <div class="modal-box gift-box">
       <div class="gift-emoji">🎄🍄🎁</div>
@@ -161,6 +156,6 @@
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
