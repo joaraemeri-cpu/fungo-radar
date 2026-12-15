@@ -6,7 +6,7 @@ const PERSONALIZZAZIONE = {
   titoloAuguri: "Buon Natale Papà!",
   messaggioAuguri:
     "Quest'anno ti ho costruito una piccola app tutta tua per tenere d'occhio pioggia, terreno, previsioni e vento sull'Appennino emiliano-romagnolo (con i dati ufficiali ARPAE) e salvare le tue fungaie segrete sul telefono. Adesso i boschi dormono, ma clicca \"🕰️ 2026\" in alto per esplorare tutto l'anno mese per mese!",
-  firma: "Con tanto affetto — Buone raccolte per il 2027!"
+  firma: "Con tanto affetto Jojo! Buone raccolte per il 2027!"
 };
 
 // 16 zone chiave dell'Appennino Emiliano-Romagnolo
