@@ -1,3 +1,14 @@
+// ======================================================
+// PERSONALIZZAZIONE REGALO DI NATALE (modifica pure qui!)
+// ======================================================
+const PERSONALIZZAZIONE = {
+  nomeApp: "Fungo-Radar Sandrino",
+  titoloAuguri: "Buon Natale Papà!",
+  messaggioAuguri:
+    "Quest'anno ti ho costruito una piccola app tutta tua per tenere d'occhio pioggia, terreno e vento sull'Appennino emiliano-romagnolo (con i dati ufficiali ARPAE) e salvare le tue fungaie segrete sul telefono. Adesso i boschi dormono, ma clicca \"🕰️ Ott\" in alto per provarla subito su ottobre scorso!",
+  firma: "Con tanto affetto Jojo! Buone raccolte per il 2027!"
+};
+
 // 16 zone chiave dell'Appennino Emiliano-Romagnolo
 const ZONE_ER = [
   { id: "ferriere", nome: "Ferriere", prov: "PC", comuneArpae: "Ferriere", lat: 44.644, lon: 9.497, quota: 900, habitat: "Castagneti e faggete" },
@@ -18,21 +29,48 @@ const ZONE_ER = [
   { id: "fumaiolo", nome: "Bagno di Romagna / Fumaiolo", prov: "FC", comuneArpae: "Bagno di Romagna", lat: 43.835, lon: 11.961, quota: 1050, habitat: "Faggete e castagneti" }
 ];
 
+const STORAGE_SPOTS_KEY = "fungoradar_secret_spots_v1";
+const STORAGE_GIFT_KEY = "fungoradar_gift_seen_v1";
+
 // Stato dell'app
 let currentMode = "live";
 let currentSpecies = "auto";
 let selectedZoneId = null;
 let arpaeData = null;
-const weatherCache = { live: null, archive: null };
+let pickingMode = false;
+let pendingCoords = null;
+let secretSpots = caricaFungaieSalvate();
+const weatherCache = { live: {}, archive: {} };
 const markersById = {};
 
 // Elementi UI
+const mapEl = document.getElementById("map");
 const card = document.getElementById("zone-card");
 const loadingPill = document.getElementById("loading-pill");
 const dataSubtitle = document.getElementById("data-subtitle");
 const btnLive = document.getElementById("btn-live");
 const btnArchive = document.getElementById("btn-archive");
 const speciesSelect = document.getElementById("species-select");
+const btnAddSpot = document.getElementById("btn-add-spot");
+const pickBanner = document.getElementById("pick-banner");
+const btnUseGps = document.getElementById("btn-use-gps");
+const btnCancelPick = document.getElementById("btn-cancel-pick");
+const btnDeleteSpot = document.getElementById("btn-delete-spot");
+const spotModal = document.getElementById("spot-modal");
+const spotForm = document.getElementById("spot-form");
+const giftModal = document.getElementById("gift-modal");
+
+// Applica personalizzazione regalo
+document.getElementById("app-title").textContent = PERSONALIZZAZIONE.nomeApp;
+document.title = PERSONALIZZAZIONE.nomeApp;
+document.getElementById("gift-title").textContent = PERSONALIZZAZIONE.titoloAuguri;
+document.getElementById("gift-message").textContent = PERSONALIZZAZIONE.messaggioAuguri;
+document.getElementById("gift-sign").textContent = PERSONALIZZAZIONE.firma;
+
+// Registra Service Worker (per installazione PWA)
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  navigator.serviceWorker.register("./sw.js").catch(() => {});
+}
 
 // Inizializza mappa topografica
 const map = L.map("map", { zoomControl: true }).setView([44.28, 10.72], 8);
@@ -41,28 +79,39 @@ L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
   attribution: "&copy; OpenStreetMap, &copy; OpenTopoMap"
 }).addTo(map);
 
-document.getElementById("close-card").addEventListener("click", () => {
-  selectedZoneId = null;
-  card.classList.add("hidden");
-});
+function getAllZones() {
+  return [...ZONE_ER, ...secretSpots];
+}
 
-map.on("click", () => {
-  selectedZoneId = null;
-  card.classList.add("hidden");
-});
+function caricaFungaieSalvate() {
+  try {
+    const raw = localStorage.getItem(STORAGE_SPOTS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (_) {
+    return [];
+  }
+}
 
-ZONE_ER.forEach((zona) => {
+function salvaFungaieSuTelefono() {
+  try {
+    localStorage.setItem(STORAGE_SPOTS_KEY, JSON.stringify(secretSpots));
+  } catch (_) {}
+}
+
+function creaMarker(zona) {
   const marker = L.circleMarker([zona.lat, zona.lon], {
-    radius: 10,
+    radius: zona.isSecret ? 11 : 10,
     fillColor: "#888",
-    color: "#ffffff",
-    weight: 2,
+    color: zona.isSecret ? "#f5c542" : "#ffffff",
+    weight: zona.isSecret ? 3 : 2,
     opacity: 1,
-    fillOpacity: 0.92
+    fillOpacity: 0.94
   }).addTo(map);
 
-  marker.bindTooltip(`${zona.nome}`, { direction: "top" });
+  marker.bindTooltip(zona.isSecret ? `⭐ ${zona.nome}` : zona.nome, { direction: "top" });
   marker.on("click", (e) => {
+    if (pickingMode) return;
     L.DomEvent.stopPropagation(e);
     selectedZoneId = zona.id;
     apriScheda(zona);
@@ -70,7 +119,139 @@ ZONE_ER.forEach((zona) => {
   });
 
   markersById[zona.id] = marker;
+}
+
+getAllZones().forEach(creaMarker);
+
+// Gestione chiusura scheda e tocco mappa (per fungaie segrete)
+document.getElementById("close-card").addEventListener("click", () => {
+  selectedZoneId = null;
+  card.classList.add("hidden");
 });
+
+map.on("click", (e) => {
+  if (pickingMode) {
+    apriFormFungaia(e.latlng.lat, e.latlng.lng);
+    return;
+  }
+  selectedZoneId = null;
+  card.classList.add("hidden");
+});
+
+// Modalità aggiunta fungaia segreta
+function impostaPickingMode(attivo) {
+  pickingMode = attivo;
+  mapEl.classList.toggle("picking", attivo);
+  pickBanner.classList.toggle("hidden", !attivo);
+  btnAddSpot.classList.toggle("hidden", attivo);
+  if (attivo) {
+    selectedZoneId = null;
+    card.classList.add("hidden");
+  }
+}
+
+btnAddSpot.addEventListener("click", () => impostaPickingMode(true));
+btnCancelPick.addEventListener("click", () => impostaPickingMode(false));
+
+btnUseGps.addEventListener("click", () => {
+  if (!navigator.geolocation) {
+    alert("Il GPS non è supportato su questo browser.");
+    return;
+  }
+  btnUseGps.textContent = "Cerco GPS...";
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      btnUseGps.textContent = "📍 Usa GPS";
+      map.setView([pos.coords.latitude, pos.coords.longitude], 13);
+      apriFormFungaia(pos.coords.latitude, pos.coords.longitude);
+    },
+    () => {
+      btnUseGps.textContent = "📍 Usa GPS";
+      alert("Impossibile leggere il GPS: tocca direttamente il bosco sulla mappa.");
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+});
+
+function apriFormFungaia(lat, lon) {
+  pendingCoords = { lat: Number(lat.toFixed(5)), lon: Number(lon.toFixed(5)) };
+  impostaPickingMode(false);
+  document.getElementById("spot-name").value = "";
+  document.getElementById("spot-quota").value = "";
+  document.getElementById("spot-coords-preview").textContent =
+    `Coordinate scelte: ${pendingCoords.lat}, ${pendingCoords.lon}`;
+  spotModal.classList.remove("hidden");
+  document.getElementById("spot-name").focus();
+}
+
+document.getElementById("btn-close-spot-modal").addEventListener("click", () => {
+  spotModal.classList.add("hidden");
+  pendingCoords = null;
+});
+
+spotForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!pendingCoords) return;
+
+  const nome = document.getElementById("spot-name").value.trim();
+  const habitat = document.getElementById("spot-habitat").value;
+  const quotaVal = parseInt(document.getElementById("spot-quota").value, 10);
+
+  const nuovaZona = {
+    id: `secret_${Date.now()}`,
+    nome: nome || "Fungaia segreta",
+    prov: "Segreta",
+    comuneArpae: null,
+    lat: pendingCoords.lat,
+    lon: pendingCoords.lon,
+    quota: Number.isFinite(quotaVal) ? quotaVal : null,
+    habitat,
+    isSecret: true
+  };
+
+  secretSpots.push(nuovaZona);
+  salvaFungaieSuTelefono();
+  creaMarker(nuovaZona);
+
+  spotModal.classList.add("hidden");
+  pendingCoords = null;
+  selectedZoneId = nuovaZona.id;
+
+  await caricaMeteo(currentMode);
+  map.panTo([nuovaZona.lat, nuovaZona.lon], { animate: true });
+});
+
+btnDeleteSpot.addEventListener("click", () => {
+  const zona = secretSpots.find((z) => z.id === selectedZoneId);
+  if (!zona) return;
+  if (!confirm(`Vuoi eliminare la fungaia "${zona.nome}" da questo telefono?`)) return;
+
+  secretSpots = secretSpots.filter((z) => z.id !== zona.id);
+  salvaFungaieSuTelefono();
+
+  if (markersById[zona.id]) {
+    map.removeLayer(markersById[zona.id]);
+    delete markersById[zona.id];
+  }
+  selectedZoneId = null;
+  card.classList.add("hidden");
+});
+
+// Biglietto di Natale
+document.getElementById("btn-gift").addEventListener("click", () => {
+  giftModal.classList.remove("hidden");
+});
+
+document.getElementById("btn-open-gift").addEventListener("click", () => {
+  giftModal.classList.add("hidden");
+  try {
+    localStorage.setItem(STORAGE_GIFT_KEY, "1");
+  } catch (_) {}
+});
+
+if (!localStorage.getItem(STORAGE_GIFT_KEY)) {
+  giftModal.classList.remove("hidden");
+}
 
 function mediaValida(arr) {
   const validi = (arr || []).filter((v) => typeof v === "number" && !Number.isNaN(v));
@@ -89,7 +270,7 @@ function getOctoberArchiveRange() {
   };
 }
 
-// Carica gli Open Data ufficiali ARPAE generati da GitHub Actions (se disponibili)
+// Carica gli Open Data ufficiali ARPAE generati da GitHub Actions
 async function caricaArpae() {
   try {
     const res = await fetch(`data/arpae-er.json?t=${Date.now()}`);
@@ -99,13 +280,13 @@ async function caricaArpae() {
       arpaeData = json;
       aggiornaInterfaccia();
     }
-  } catch (_) {
-    // Nessun errore visibile se data/arpae-er.json non è ancora stato creato
-  }
+  } catch (_) {}
 }
 
+// Scarica da Open-Meteo solo le zone non ancora presenti in cache (incluse eventuali fungaie segrete)
 async function caricaMeteo(mode) {
-  if (weatherCache[mode]) {
+  const mancanti = getAllZones().filter((z) => !weatherCache[mode][z.id]);
+  if (mancanti.length === 0) {
     aggiornaInterfaccia();
     return;
   }
@@ -115,8 +296,8 @@ async function caricaMeteo(mode) {
     : "Apro la Macchina del Tempo (Ottobre)...";
   loadingPill.classList.remove("hidden");
 
-  const lats = ZONE_ER.map((z) => z.lat).join(",");
-  const lons = ZONE_ER.map((z) => z.lon).join(",");
+  const lats = mancanti.map((z) => z.lat).join(",");
+  const lons = mancanti.map((z) => z.lon).join(",");
 
   let url = "";
   if (mode === "live") {
@@ -137,24 +318,30 @@ async function caricaMeteo(mode) {
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const raw = await res.json();
     const lista = Array.isArray(raw) ? raw : [raw];
+    let updatedSecrets = false;
 
-    const mappati = {};
-    ZONE_ER.forEach((zona, i) => {
+    mancanti.forEach((zona, i) => {
       const item = lista[i];
+      if (!item || !item.daily) return;
       const d = item.daily;
+
+      // Se è una fungaia segreta senza quota manuale, imposta la quota reale dal GPS!
+      if (zona.isSecret && !zona.quota && typeof item.elevation === "number") {
+        zona.quota = Math.round(item.elevation);
+        updatedSecrets = true;
+      }
 
       let soilMoisture = null;
       let soilTemp = null;
-
       if (mode === "live" && item.hourly) {
         soilMoisture = mediaValida(item.hourly.soil_moisture_3_to_9cm?.slice(-48));
         soilTemp = mediaValida(item.hourly.soil_temperature_6cm?.slice(-48));
-      } else if (d) {
+      } else {
         soilMoisture = mediaValida(d.soil_moisture_0_to_7cm_mean?.slice(-4));
         soilTemp = mediaValida(d.soil_temperature_0_to_7cm_mean?.slice(-4));
       }
 
-      mappati[zona.id] = {
+      weatherCache[mode][zona.id] = {
         dates: d.time || [],
         rain: (d.precipitation_sum || []).map((v) => v ?? 0),
         tMax: (d.temperature_2m_max || []).map((v) => v ?? 0),
@@ -165,22 +352,24 @@ async function caricaMeteo(mode) {
       };
     });
 
-    weatherCache[mode] = mappati;
+    if (updatedSecrets) salvaFungaieSuTelefono();
     aggiornaInterfaccia();
   } catch (err) {
     console.error("Errore Open-Meteo:", err);
-    dataSubtitle.textContent = "Errore di connessione meteo — riprova";
+    dataSubtitle.textContent = "Connessione assente — riprova quando c'è campo";
   } finally {
     loadingPill.classList.add("hidden");
   }
 }
 
-// Restituisce i dati meteo combinati (usa pioggia ufficiale ARPAE ERG5 in modalità Live se presente)
 function getMeteoZona(zona) {
   const base = weatherCache[currentMode]?.[zona.id];
   if (!base) return null;
 
-  const infoArpae = currentMode === "live" ? arpaeData?.comuni?.[zona.comuneArpae] : null;
+  const infoArpae = currentMode === "live" && zona.comuneArpae
+    ? arpaeData?.comuni?.[zona.comuneArpae]
+    : null;
+
   if (infoArpae && Array.isArray(infoArpae.rain) && infoArpae.rain.length >= 7) {
     return {
       ...base,
@@ -218,6 +407,7 @@ function calcolaIndice(zona, meteo, specieScelta, refDate) {
   const mese = refDate.getMonth() + 1;
   const specie = risolviSpecie(specieScelta, mese);
   const profilo = PROFILI_SPECIE[specie];
+  const quota = zona.quota || 850;
 
   const n = meteo.rain.length;
   const rainWindow = meteo.rain.slice(0, Math.max(1, n - 4)).reduce((a, b) => a + b, 0);
@@ -234,13 +424,9 @@ function calcolaIndice(zona, meteo, specieScelta, refDate) {
   const giorniVentosi = recentWind.filter((w) => w >= 40).length;
 
   let pPioggia = 0;
-  if (rainWindow >= 40 && rainWindow <= 90) {
-    pPioggia = 40;
-  } else if (rainWindow > 90) {
-    pPioggia = Math.max(25, 40 - (rainWindow - 90) * 0.2);
-  } else {
-    pPioggia = (rainWindow / 40) * 40;
-  }
+  if (rainWindow >= 40 && rainWindow <= 90) pPioggia = 40;
+  else if (rainWindow > 90) pPioggia = Math.max(25, 40 - (rainWindow - 90) * 0.2);
+  else pPioggia = (rainWindow / 40) * 40;
   if (rainRecent >= 4 && rainRecent <= 35) pPioggia += 5;
 
   let pSuolo = 15;
@@ -271,11 +457,10 @@ function calcolaIndice(zona, meteo, specieScelta, refDate) {
   }
 
   let pQuota = 5;
-  if ((mese === 7 || mese === 8) && zona.quota < 900) pQuota = -5;
-  if ((mese === 11 || mese === 12) && zona.quota > 1100) pQuota = -5;
-  if (specie === "marzuoli" && zona.quota < 700) pQuota = -6;
+  if ((mese === 7 || mese === 8) && quota < 900) pQuota = -5;
+  if ((mese === 11 || mese === 12) && quota > 1100) pQuota = -5;
+  if (specie === "marzuoli" && quota < 700) pQuota = -6;
 
-  // Piccolo bonus/malus dal Bilancio Idroclimatico ufficiale ARPAE (se presente)
   if (typeof meteo.arpaeBic === "number") {
     if (meteo.arpaeBic >= 15) pSuolo = Math.min(30, pSuolo + 4);
     else if (meteo.arpaeBic <= -25) pSuolo = Math.max(0, pSuolo - 5);
@@ -291,9 +476,7 @@ function calcolaIndice(zona, meteo, specieScelta, refDate) {
   let score = Math.round(pPioggia + pSuolo + pTemp + pQuota - penalita);
 
   const fuoriStagione = specie === "riposo" || !profilo.mesiOk.includes(mese);
-  if (fuoriStagione) {
-    score = Math.min(score, 15);
-  }
+  if (fuoriStagione) score = Math.min(score, 15);
   score = Math.max(0, Math.min(100, score));
 
   let color = "#e74c3c";
@@ -304,9 +487,9 @@ function calcolaIndice(zona, meteo, specieScelta, refDate) {
 
   let verdict = "";
   if (specie === "riposo") {
-    verdict = `Bosco in riposo invernale (min ${minRecent.toFixed(1)} °C). Tocca "🕰️ Ottobre" in alto per vedere l'app accendersi su una vera buttata autunnale!`;
+    verdict = `Bosco in riposo invernale (min ${minRecent.toFixed(1)} °C). Tocca "🕰️ Ott" in alto per vedere l'app accendersi su una vera buttata autunnale!`;
   } else if (fuoriStagione) {
-    verdict = `Fuori stagione per i ${profilo.nome.toLowerCase()} in questo mese. Prova un'altra specie o attiva "🕰️ Ottobre" in alto.`;
+    verdict = `Fuori stagione per i ${profilo.nome.toLowerCase()} in questo mese. Prova un'altra specie o attiva "🕰️ Ott" in alto.`;
   } else if (score >= 70) {
     verdict = `Ottime condizioni per ${profilo.nome.toLowerCase()}: ${Math.round(rainWindow)} mm nella finestra d'oro, terreno umido e temperature giuste. Zona da controllare!`;
   } else if (score >= 45) {
@@ -315,7 +498,7 @@ function calcolaIndice(zona, meteo, specieScelta, refDate) {
       : maxWindRecent >= 40
         ? `vento secco fino a ${Math.round(maxWindRecent)} km/h`
         : `temperature non al top (${avgTemp.toFixed(1)} °C)`;
-    verdict = `Condizioni discrete per ${profilo.nome.toLowerCase()}, frenate da ${motivo}. Vale un controllo nei versanti più riparati.`;
+    verdict = `Condizioni discrete per ${profilo.nome.toLowerCase()}, frenate da ${motivo}. Vale un controllo nei versanti riparati.`;
   } else {
     const motivo = minRecent <= 2
       ? `temperature troppo fredde (min ${minRecent.toFixed(1)} °C)`
@@ -342,33 +525,33 @@ function calcolaIndice(zona, meteo, specieScelta, refDate) {
 }
 
 function aggiornaInterfaccia() {
-  if (!weatherCache[currentMode]) return;
-
   const oct = getOctoberArchiveRange();
   const refDate = currentMode === "live" ? new Date() : oct.refDate;
 
   if (currentMode === "live") {
     dataSubtitle.textContent = arpaeData
-      ? `Live · ✅ ARPAE ERG5 + Open-Meteo`
+      ? "Live · ✅ ARPAE ERG5 + Open-Meteo"
       : "Live · Open-Meteo (ultimi 14 gg)";
   } else {
     dataSubtitle.textContent = `Macchina del Tempo · 5-19 Ott ${oct.year}`;
   }
 
-  ZONE_ER.forEach((zona) => {
+  getAllZones().forEach((zona) => {
     const meteo = getMeteoZona(zona);
-    if (!meteo) return;
-    const res = calcolaIndice(zona, meteo, currentSpecies, refDate);
     const marker = markersById[zona.id];
+    if (!meteo || !marker) return;
+
+    const res = calcolaIndice(zona, meteo, currentSpecies, refDate);
     marker.setStyle({
       fillColor: res.color,
-      radius: res.score >= 70 ? 12 : res.score >= 45 ? 10 : 8
+      radius: zona.isSecret ? 12 : res.score >= 70 ? 12 : res.score >= 45 ? 10 : 8
     });
-    marker.setTooltipContent(`<strong>${zona.nome}</strong> · ${res.score}/100`);
+    const prefix = zona.isSecret ? "⭐ " : "";
+    marker.setTooltipContent(`<strong>${prefix}${zona.nome}</strong> · ${res.score}/100`);
   });
 
   if (selectedZoneId) {
-    const zona = ZONE_ER.find((z) => z.id === selectedZoneId);
+    const zona = getAllZones().find((z) => z.id === selectedZoneId);
     if (zona) apriScheda(zona);
   }
 }
@@ -381,8 +564,11 @@ function apriScheda(zona) {
   const refDate = currentMode === "live" ? new Date() : oct.refDate;
   const res = calcolaIndice(zona, meteo, currentSpecies, refDate);
 
-  document.getElementById("zone-name").textContent = `${zona.nome} (${zona.prov})`;
-  document.getElementById("zone-meta").textContent = `~${zona.quota} m · ${zona.habitat} · Target: ${res.specieNome}`;
+  document.getElementById("zone-name").textContent = zona.isSecret
+    ? `⭐ ${zona.nome}`
+    : `${zona.nome} (${zona.prov})`;
+  document.getElementById("zone-meta").textContent =
+    `~${zona.quota || "--"} m · ${zona.habitat} · Target: ${res.specieNome}`;
 
   const pill = document.getElementById("zone-score");
   pill.textContent = `${res.score}/100`;
@@ -417,17 +603,23 @@ function apriScheda(zona) {
     chart.appendChild(col);
   });
 
-  const bicInfo = typeof res.arpaeBic === "number"
-    ? ` · Bilancio idrico ARPAE: ${res.arpaeBic > 0 ? "+" : ""}${res.arpaeBic} mm`
-    : "";
-  const fonte = currentMode === "archive"
-    ? "Archivio Open-Meteo ERA5"
-    : res.usaArpae
-      ? `✅ ARPAE ERG5 (${arpaeData.updated_at}) + Open-Meteo`
-      : "Open-Meteo (ARPAE in attesa del primo sync)";
-
-  document.getElementById("zone-coords").textContent =
-    `Comune: ${zona.comuneArpae}${bicInfo} · Fonte: ${fonte}`;
+  if (zona.isSecret) {
+    document.getElementById("zone-coords").textContent =
+      `🔒 Fungaia privata (${zona.lat}, ${zona.lon}) · Salvata solo su questo telefono`;
+    btnDeleteSpot.classList.remove("hidden");
+  } else {
+    const bicInfo = typeof res.arpaeBic === "number"
+      ? ` · Bilancio idrico ARPAE: ${res.arpaeBic > 0 ? "+" : ""}${res.arpaeBic} mm`
+      : "";
+    const fonte = currentMode === "archive"
+      ? "Archivio Open-Meteo ERA5"
+      : res.usaArpae
+        ? `✅ ARPAE ERG5 (${arpaeData.updated_at}) + Open-Meteo`
+        : "Open-Meteo (ARPAE in attesa)";
+    document.getElementById("zone-coords").textContent =
+      `Comune: ${zona.comuneArpae}${bicInfo} · Fonte: ${fonte}`;
+    btnDeleteSpot.classList.add("hidden");
+  }
 
   card.classList.remove("hidden");
 }
@@ -451,6 +643,5 @@ speciesSelect.addEventListener("change", (e) => {
   aggiornaInterfaccia();
 });
 
-// Avvio automatico: carica Open-Meteo e i dati ufficiali ARPAE in parallelo
 caricaMeteo("live");
 caricaArpae();

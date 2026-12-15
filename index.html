@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>FungoRadar Emilia-Romagna</title>
 
+  <!-- Configurazione PWA per Android e iPhone -->
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <meta name="theme-color" content="#1b271e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FungoRadar" />
+
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -13,14 +21,17 @@
     <div class="brand">
       <span class="logo">🍄</span>
       <div>
-        <h1>FungoRadar ER</h1>
+        <h1 id="app-title">FungoRadar ER</h1>
         <p class="subtitle" id="data-subtitle">Caricamento dati meteo...</p>
       </div>
     </div>
 
-    <div class="mode-switch" role="group" aria-label="Periodo dati">
-      <button id="btn-live" class="mode-btn active" type="button">Oggi</button>
-      <button id="btn-archive" class="mode-btn" type="button">🕰️ Ottobre</button>
+    <div class="top-actions">
+      <button id="btn-gift" class="icon-btn" type="button" title="Apri dedica di Natale" aria-label="Dedica di Natale">🎁</button>
+      <div class="mode-switch" role="group" aria-label="Periodo dati">
+        <button id="btn-live" class="mode-btn active" type="button">Oggi</button>
+        <button id="btn-archive" class="mode-btn" type="button">🕰️ Ott</button>
+      </div>
     </div>
   </header>
 
@@ -37,12 +48,25 @@
       <span class="dot green"></span>Ottimo
       <span class="dot yellow"></span>Medio
       <span class="dot red"></span>Fermo
+      <span class="dot secret"></span>Segreta
     </div>
   </div>
 
   <main class="map-wrapper">
     <div id="map"></div>
-    <div id="loading-pill" class="loading-pill">Scarico dati Open-Meteo...</div>
+    <div id="loading-pill" class="loading-pill">Scarico dati meteo...</div>
+
+    <!-- Pulsante per aggiungere una fungaia segreta -->
+    <button id="btn-add-spot" class="fab-btn" type="button">⭐ + Fungaia</button>
+
+    <!-- Banner guida quando si sceglie il punto sulla mappa -->
+    <div id="pick-banner" class="pick-banner hidden">
+      <span>Tocca un punto sulla mappa per salvare la fungaia segreta</span>
+      <div class="pick-actions">
+        <button id="btn-use-gps" class="small-btn primary" type="button">📍 Usa GPS</button>
+        <button id="btn-cancel-pick" class="small-btn" type="button">Annulla</button>
+      </div>
+    </div>
 
     <!-- Scheda zona -->
     <section id="zone-card" class="zone-card hidden" aria-live="polite">
@@ -85,9 +109,55 @@
         <div id="rain-chart" class="rain-chart"></div>
       </div>
 
-      <div class="coords" id="zone-coords"></div>
+      <div class="card-footer">
+        <div class="coords" id="zone-coords"></div>
+        <button id="btn-delete-spot" class="delete-spot-btn hidden" type="button">🗑️ Elimina fungaia</button>
+      </div>
     </section>
   </main>
+
+  <!-- Finestra per salvare una nuova fungaia segreta -->
+  <div id="spot-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3>⭐ Nuova Fungaia Segreta</h3>
+      <p class="modal-note">🔒 Le coordinate restano salvate <strong>solo su questo telefono</strong>, mai inviate online.</p>
+      <form id="spot-form">
+        <label class="field-label">
+          Nome del posto
+          <input id="spot-name" type="text" placeholder="Es. Faggeta sopra il ponte" required maxlength="40" />
+        </label>
+        <label class="field-label">
+          Habitat
+          <select id="spot-habitat">
+            <option value="Castagneto">Castagneto</option>
+            <option value="Faggeta">Faggeta</option>
+            <option value="Abetaia">Abetaia</option>
+            <option value="Querceto / Bosco misto">Querceto / Bosco misto</option>
+          </select>
+        </label>
+        <label class="field-label">
+          Quota (m) — lascia vuoto per calcolo automatico
+          <input id="spot-quota" type="number" min="50" max="2200" placeholder="Automatica da GPS" />
+        </label>
+        <p id="spot-coords-preview" class="coords-preview"></p>
+        <div class="modal-actions">
+          <button id="btn-close-spot-modal" class="small-btn" type="button">Annulla</button>
+          <button class="small-btn primary" type="submit">Salva fungaia</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Biglietto di Natale personalizzato -->
+  <div id="gift-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-box gift-box">
+      <div class="gift-emoji">🎄🍄🎁</div>
+      <h2 id="gift-title">Buon Natale Papà!</h2>
+      <p id="gift-message" class="gift-text"></p>
+      <p id="gift-sign" class="gift-sign"></p>
+      <button id="btn-open-gift" class="gift-cta" type="button">Apri il mio FungoRadar 🍄</button>
+    </div>
+  </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="app.js"></script>
