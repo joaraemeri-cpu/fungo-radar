@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>FungoRadar Emilia-Romagna</title>
+  <title>Fungo-Radar Sandrino</title>
 
   <script>
     if (window.navigator.standalone === true) {
@@ -12,7 +12,7 @@
   </script>
 
   <!-- Configurazione PWA per Android e iPhone -->
-  <link rel="manifest" href="manifest.json?v=5" />
+  <link rel="manifest" href="manifest.json?v=6" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icon.png" />
   <meta name="theme-color" content="#1b271e" />
@@ -21,14 +21,14 @@
   <meta name="apple-mobile-web-app-title" content="FungoRadar" />
 
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="style.css?v=5" />
+  <link rel="stylesheet" href="style.css?v=6" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
       <span class="logo">🍄</span>
       <div>
-        <h1 id="app-title">FungoRadar ER</h1>
+        <h1 id="app-title">Fungo-Radar Sandrino</h1>
         <p class="subtitle" id="data-subtitle">Caricamento dati meteo...</p>
       </div>
     </div>
@@ -57,14 +57,18 @@
       <span><span class="dot red"></span>Fermo</span>
       <span><span class="dot secret"></span>Segreta</span>
     </div>
+    <div id="harvest-day-bar" class="harvest-bar"></div>
   </div>
 
   <main class="map-wrapper">
     <div id="map"></div>
     <div id="loading-pill" class="loading-pill">Scarico dati meteo...</div>
 
+    <!-- Pulsanti rapidi sulla mappa -->
     <button id="btn-add-spot" class="fab-btn" type="button">⭐ + Fungaia</button>
+    <button id="btn-top3" class="fab-btn secondary" type="button">🏆 Top 3</button>
 
+    <!-- Banner guida quando si sceglie il punto sulla mappa -->
     <div id="pick-banner" class="pick-banner hidden">
       <span>Tocca un punto sulla mappa per salvare la fungaia segreta</span>
       <div class="pick-actions">
@@ -73,6 +77,7 @@
       </div>
     </div>
 
+    <!-- Scheda zona -->
     <section id="zone-card" class="zone-card hidden" aria-live="polite">
       <button id="close-card" class="close-btn" aria-label="Chiudi scheda">✕</button>
 
@@ -85,6 +90,8 @@
       </div>
 
       <p id="zone-verdict" class="verdict"></p>
+
+      <div id="forecast-box" class="forecast-box hidden"></div>
 
       <div class="stats-grid">
         <div class="stat-box">
@@ -114,12 +121,28 @@
       </div>
 
       <div class="card-footer">
+        <div class="card-actions-row">
+          <a id="btn-navigate" class="nav-spot-btn" href="#" target="_blank" rel="noopener">🧭 Portami lì</a>
+          <button id="btn-delete-spot" class="delete-spot-btn hidden" type="button">🗑️ Elimina</button>
+        </div>
         <div class="coords" id="zone-coords"></div>
-        <button id="btn-delete-spot" class="delete-spot-btn hidden" type="button">🗑️ Elimina fungaia</button>
       </div>
     </section>
   </main>
 
+  <!-- Finestra Podio Top 3 -->
+  <div id="top3-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-top-row">
+        <h3>🏆 Podio: Dove andare</h3>
+        <button id="btn-close-top3" class="close-modal-btn" type="button" aria-label="Chiudi podio">✕</button>
+      </div>
+      <p id="top3-subtitle" class="modal-note">Le 3 zone con le condizioni migliori in questo momento:</p>
+      <div id="top3-list" class="top3-list"></div>
+    </div>
+  </div>
+
+  <!-- Finestra per salvare una nuova fungaia segreta -->
   <div id="spot-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
     <div class="modal-box">
       <h3>⭐ Nuova Fungaia Segreta</h3>
@@ -139,6 +162,14 @@
           </select>
         </label>
         <label class="field-label">
+          Esposizione del versante
+          <select id="spot-aspect">
+            <option value="Mista">Mista / Non specificata</option>
+            <option value="Nord">Nord / Est (più fresco e umido)</option>
+            <option value="Sud">Sud / Ovest (più caldo e precoce)</option>
+          </select>
+        </label>
+        <label class="field-label">
           Quota (m) — lascia vuoto per calcolo automatico
           <input id="spot-quota" type="number" min="50" max="2200" placeholder="Automatica da GPS" />
         </label>
@@ -151,6 +182,7 @@
     </div>
   </div>
 
+  <!-- Biglietto di Natale personalizzato -->
   <div id="gift-modal" class="modal-overlay hidden" role="dialog" aria-modal="true">
     <div class="modal-box gift-box">
       <div class="gift-emoji">🎄🍄🎁</div>
@@ -162,6 +194,6 @@
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

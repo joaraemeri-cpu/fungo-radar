@@ -5,8 +5,8 @@ const PERSONALIZZAZIONE = {
   nomeApp: "Fungo-Radar Sandrino",
   titoloAuguri: "Buon Natale Papà!",
   messaggioAuguri:
-    "Quest'anno ti ho costruito una piccola app tutta tua per tenere d'occhio pioggia, terreno e vento sull'Appennino emiliano-romagnolo (con i dati ufficiali ARPAE) e salvare le tue fungaie segrete sul telefono. Adesso i boschi dormono, ma clicca \"🕰️ Ott\" in alto per provarla subito su ottobre scorso!",
-  firma: "Con tanto affetto Jojo! Buone raccolte per il 2027!"
+    "Quest'anno ti ho costruito una piccola app tutta tua per tenere d'occhio pioggia, terreno, previsioni e vento sull'Appennino emiliano-romagnolo (con i dati ufficiali ARPAE) e salvare le tue fungaie segrete sul telefono. Adesso i boschi dormono, ma clicca \"🕰️ Ott\" in alto per provarla subito su ottobre scorso!",
+  firma: "Con tanto affetto — Buone raccolte per il 2027!"
 };
 
 // 16 zone chiave dell'Appennino Emiliano-Romagnolo
@@ -48,16 +48,19 @@ const mapEl = document.getElementById("map");
 const card = document.getElementById("zone-card");
 const loadingPill = document.getElementById("loading-pill");
 const dataSubtitle = document.getElementById("data-subtitle");
+const harvestDayBar = document.getElementById("harvest-day-bar");
 const btnLive = document.getElementById("btn-live");
 const btnArchive = document.getElementById("btn-archive");
 const speciesSelect = document.getElementById("species-select");
 const btnAddSpot = document.getElementById("btn-add-spot");
+const btnTop3 = document.getElementById("btn-top3");
 const pickBanner = document.getElementById("pick-banner");
 const btnUseGps = document.getElementById("btn-use-gps");
 const btnCancelPick = document.getElementById("btn-cancel-pick");
 const btnDeleteSpot = document.getElementById("btn-delete-spot");
 const spotModal = document.getElementById("spot-modal");
 const spotForm = document.getElementById("spot-form");
+const top3Modal = document.getElementById("top3-modal");
 const giftModal = document.getElementById("gift-modal");
 
 // Applica personalizzazione regalo
@@ -67,7 +70,25 @@ document.getElementById("gift-title").textContent = PERSONALIZZAZIONE.titoloAugu
 document.getElementById("gift-message").textContent = PERSONALIZZAZIONE.messaggioAuguri;
 document.getElementById("gift-sign").textContent = PERSONALIZZAZIONE.firma;
 
-// Registra Service Worker (per installazione PWA)
+// Aggiorna barra promemoria giorni raccolta Emilia-Romagna
+function aggiornaBarraGiorniER() {
+  const giorniSettimana = ["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"];
+  const oggi = new Date();
+  const idx = oggi.getDay();
+  const nomeGiorno = giorniSettimana[idx];
+  const consentitoClassico = [2, 4, 6, 0].includes(idx); // Mar, Gio, Sab, Dom
+
+  if (consentitoClassico) {
+    harvestDayBar.classList.add("ok");
+    harvestDayBar.textContent = `📅 Oggi (${nomeGiorno}): giorno tipico consentito ER (Mar, Gio, Sab, Dom · limite tipico 3 kg)`;
+  } else {
+    harvestDayBar.classList.remove("ok");
+    harvestDayBar.textContent = `📅 Oggi (${nomeGiorno}): fuori dai giorni tipici ER (Mar, Gio, Sab, Dom · limite tipico 3 kg)`;
+  }
+}
+aggiornaBarraGiorniER();
+
+// Registra Service Worker
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});
 }
@@ -123,7 +144,7 @@ function creaMarker(zona) {
 
 getAllZones().forEach(creaMarker);
 
-// Gestione chiusura scheda e tocco mappa (per fungaie segrete)
+// Gestione chiusura scheda e tocco mappa
 document.getElementById("close-card").addEventListener("click", () => {
   selectedZoneId = null;
   card.classList.add("hidden");
@@ -144,6 +165,7 @@ function impostaPickingMode(attivo) {
   mapEl.classList.toggle("picking", attivo);
   pickBanner.classList.toggle("hidden", !attivo);
   btnAddSpot.classList.toggle("hidden", attivo);
+  btnTop3.classList.toggle("hidden", attivo);
   if (attivo) {
     selectedZoneId = null;
     card.classList.add("hidden");
@@ -177,6 +199,7 @@ function apriFormFungaia(lat, lon) {
   pendingCoords = { lat: Number(lat.toFixed(5)), lon: Number(lon.toFixed(5)) };
   impostaPickingMode(false);
   document.getElementById("spot-name").value = "";
+  document.getElementById("spot-aspect").value = "Mista";
   document.getElementById("spot-quota").value = "";
   document.getElementById("spot-coords-preview").textContent =
     `Coordinate scelte: ${pendingCoords.lat}, ${pendingCoords.lon}`;
@@ -195,6 +218,7 @@ spotForm.addEventListener("submit", async (e) => {
 
   const nome = document.getElementById("spot-name").value.trim();
   const habitat = document.getElementById("spot-habitat").value;
+  const aspect = document.getElementById("spot-aspect").value;
   const quotaVal = parseInt(document.getElementById("spot-quota").value, 10);
 
   const nuovaZona = {
@@ -206,6 +230,7 @@ spotForm.addEventListener("submit", async (e) => {
     lon: pendingCoords.lon,
     quota: Number.isFinite(quotaVal) ? quotaVal : null,
     habitat,
+    aspect,
     isSecret: true
   };
 
@@ -235,6 +260,61 @@ btnDeleteSpot.addEventListener("click", () => {
   }
   selectedZoneId = null;
   card.classList.add("hidden");
+});
+
+// Podio Top 3
+btnTop3.addEventListener("click", () => {
+  const oct = getOctoberArchiveRange();
+  const refDate = currentMode === "live" ? new Date() : oct.refDate;
+  const risultati = [];
+
+  getAllZones().forEach((zona) => {
+    const meteo = getMeteoZona(zona);
+    if (!meteo) return;
+    const res = calcolaIndice(zona, meteo, currentSpecies, refDate);
+    risultati.push({ zona, res });
+  });
+
+  risultati.sort((a, b) => b.res.score - a.res.score);
+  const top3 = risultati.slice(0, 3);
+
+  document.getElementById("top3-subtitle").textContent = currentMode === "live"
+    ? "Classifica attuale su Appennino e fungaie segrete:"
+    : `Classifica simulata su Ottobre ${oct.year}:`;
+
+  const listEl = document.getElementById("top3-list");
+  listEl.innerHTML = "";
+  const medaglie = ["🥇", "🥈", "🥉"];
+
+  top3.forEach((item, idx) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "top3-item";
+    const prefix = item.zona.isSecret ? "⭐ " : "";
+    btn.innerHTML = `
+      <div class="top3-left">
+        <span class="top3-medal">${medaglie[idx]}</span>
+        <div class="top3-info">
+          <div class="top3-title">${prefix}${item.zona.nome}</div>
+          <div class="top3-sub">~${item.zona.quota || "--"} m · Pioggia utile: ${item.res.rainWindow} mm</div>
+        </div>
+      </div>
+      <span class="top3-score" style="background:${item.res.color}">${item.res.score}/100</span>
+    `;
+    btn.addEventListener("click", () => {
+      top3Modal.classList.add("hidden");
+      selectedZoneId = item.zona.id;
+      map.setView([item.zona.lat, item.zona.lon], 11, { animate: true });
+      apriScheda(item.zona);
+    });
+    listEl.appendChild(btn);
+  });
+
+  top3Modal.classList.remove("hidden");
+});
+
+document.getElementById("btn-close-top3").addEventListener("click", () => {
+  top3Modal.classList.add("hidden");
 });
 
 // Biglietto di Natale
@@ -283,7 +363,7 @@ async function caricaArpae() {
   } catch (_) {}
 }
 
-// Scarica da Open-Meteo solo le zone non ancora presenti in cache (incluse eventuali fungaie segrete)
+// Scarica da Open-Meteo (14 giorni passati + oggi + 5 giorni di previsione)
 async function caricaMeteo(mode) {
   const mancanti = getAllZones().filter((z) => !weatherCache[mode][z.id]);
   if (mancanti.length === 0) {
@@ -304,7 +384,7 @@ async function caricaMeteo(mode) {
     url = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}`
       + `&daily=precipitation_sum,temperature_2m_max,temperature_2m_min,wind_gusts_10m_max`
       + `&hourly=soil_moisture_3_to_9cm,soil_temperature_6cm`
-      + `&past_days=14&forecast_days=1&timezone=Europe%2FRome`;
+      + `&past_days=14&forecast_days=6&timezone=Europe%2FRome`;
   } else {
     const oct = getOctoberArchiveRange();
     url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lats}&longitude=${lons}`
@@ -325,31 +405,63 @@ async function caricaMeteo(mode) {
       if (!item || !item.daily) return;
       const d = item.daily;
 
-      // Se è una fungaia segreta senza quota manuale, imposta la quota reale dal GPS!
       if (zona.isSecret && !zona.quota && typeof item.elevation === "number") {
         zona.quota = Math.round(item.elevation);
         updatedSecrets = true;
       }
 
-      let soilMoisture = null;
-      let soilTemp = null;
-      if (mode === "live" && item.hourly) {
-        soilMoisture = mediaValida(item.hourly.soil_moisture_3_to_9cm?.slice(-48));
-        soilTemp = mediaValida(item.hourly.soil_temperature_6cm?.slice(-48));
-      } else {
-        soilMoisture = mediaValida(d.soil_moisture_0_to_7cm_mean?.slice(-4));
-        soilTemp = mediaValida(d.soil_temperature_0_to_7cm_mean?.slice(-4));
-      }
+      if (mode === "live") {
+        // I primi 15 giorni (0..14) sono gli ultimi 14gg + oggi; gli ultimi 5 (15..19) sono la previsione
+        const pastCount = 15;
+        const dates = (d.time || []).slice(0, pastCount);
+        const rain = (d.precipitation_sum || []).slice(0, pastCount).map((v) => v ?? 0);
+        const tMax = (d.temperature_2m_max || []).slice(0, pastCount).map((v) => v ?? 0);
+        const tMin = (d.temperature_2m_min || []).slice(0, pastCount).map((v) => v ?? 0);
+        const windMax = (d.wind_gusts_10m_max || []).slice(0, pastCount).map((v) => v ?? 0);
 
-      weatherCache[mode][zona.id] = {
-        dates: d.time || [],
-        rain: (d.precipitation_sum || []).map((v) => v ?? 0),
-        tMax: (d.temperature_2m_max || []).map((v) => v ?? 0),
-        tMin: (d.temperature_2m_min || []).map((v) => v ?? 0),
-        windMax: (d.wind_gusts_10m_max || []).map((v) => v ?? 0),
-        soilMoisture,
-        soilTemp
-      };
+        const futureRain = (d.precipitation_sum || []).slice(pastCount).map((v) => v ?? 0);
+        const futureTMin = (d.temperature_2m_min || []).slice(pastCount).map((v) => v ?? 0);
+        const futureTMax = (d.temperature_2m_max || []).slice(pastCount).map((v) => v ?? 0);
+        const futureWind = (d.wind_gusts_10m_max || []).slice(pastCount).map((v) => v ?? 0);
+
+        let soilMoisture = null;
+        let soilTemp = null;
+        if (item.hourly) {
+          const pastHours = pastCount * 24;
+          soilMoisture = mediaValida(item.hourly.soil_moisture_3_to_9cm?.slice(0, pastHours).slice(-48));
+          soilTemp = mediaValida(item.hourly.soil_temperature_6cm?.slice(0, pastHours).slice(-48));
+        }
+
+        weatherCache.live[zona.id] = {
+          dates,
+          rain,
+          tMax,
+          tMin,
+          windMax,
+          soilMoisture,
+          soilTemp,
+          forecast: futureRain.length > 0 ? {
+            rainSum: Math.round(futureRain.reduce((a, b) => a + b, 0)),
+            minTemp: Math.min(...futureTMin),
+            maxTemp: Math.max(...futureTMax),
+            maxWind: Math.round(Math.max(...futureWind))
+          } : null
+        };
+      } else {
+        const soilMoisture = mediaValida(d.soil_moisture_0_to_7cm_mean?.slice(-4));
+        const soilTemp = mediaValida(d.soil_temperature_0_to_7cm_mean?.slice(-4));
+
+        weatherCache.archive[zona.id] = {
+          dates: d.time || [],
+          rain: (d.precipitation_sum || []).map((v) => v ?? 0),
+          tMax: (d.temperature_2m_max || []).map((v) => v ?? 0),
+          tMin: (d.temperature_2m_min || []).map((v) => v ?? 0),
+          windMax: (d.wind_gusts_10m_max || []).map((v) => v ?? 0),
+          soilMoisture,
+          soilTemp,
+          forecast: null
+        };
+      }
     });
 
     if (updatedSecrets) salvaFungaieSuTelefono();
@@ -461,6 +573,16 @@ function calcolaIndice(zona, meteo, specieScelta, refDate) {
   if ((mese === 11 || mese === 12) && quota > 1100) pQuota = -5;
   if (specie === "marzuoli" && quota < 700) pQuota = -6;
 
+  // Bonus/malus esposizione versante per fungaie segrete
+  let pAspect = 0;
+  if (zona.aspect === "Nord") {
+    if (mese >= 7 && mese <= 9) pAspect = 5;
+    else if (mese <= 4 || mese >= 11) pAspect = -4;
+  } else if (zona.aspect === "Sud") {
+    if (mese <= 5 || mese >= 10) pAspect = 5;
+    else if (mese === 7 || mese === 8) pAspect = -5;
+  }
+
   if (typeof meteo.arpaeBic === "number") {
     if (meteo.arpaeBic >= 15) pSuolo = Math.min(30, pSuolo + 4);
     else if (meteo.arpaeBic <= -25) pSuolo = Math.max(0, pSuolo - 5);
@@ -473,7 +595,7 @@ function calcolaIndice(zona, meteo, specieScelta, refDate) {
   if (specie !== "marzuoli" && minRecent <= 0) penalita += 25;
   else if (specie !== "marzuoli" && minRecent <= 3) penalita += 10;
 
-  let score = Math.round(pPioggia + pSuolo + pTemp + pQuota - penalita);
+  let score = Math.round(pPioggia + pSuolo + pTemp + pQuota + pAspect - penalita);
 
   const fuoriStagione = specie === "riposo" || !profilo.mesiOk.includes(mese);
   if (fuoriStagione) score = Math.min(score, 15);
@@ -520,7 +642,8 @@ function calcolaIndice(zona, meteo, specieScelta, refDate) {
     soilTempStr: meteo.soilTemp !== null ? `${meteo.soilTemp.toFixed(1)} °C` : "--",
     specieNome: profilo.nome,
     usaArpae: meteo.usaArpae,
-    arpaeBic: meteo.arpaeBic
+    arpaeBic: meteo.arpaeBic,
+    forecast: meteo.forecast
   };
 }
 
@@ -567,8 +690,10 @@ function apriScheda(zona) {
   document.getElementById("zone-name").textContent = zona.isSecret
     ? `⭐ ${zona.nome}`
     : `${zona.nome} (${zona.prov})`;
+
+  const aspectLabel = zona.aspect && zona.aspect !== "Mista" ? ` · Exp. ${zona.aspect}` : "";
   document.getElementById("zone-meta").textContent =
-    `~${zona.quota || "--"} m · ${zona.habitat} · Target: ${res.specieNome}`;
+    `~${zona.quota || "--"} m · ${zona.habitat}${aspectLabel} · Target: ${res.specieNome}`;
 
   const pill = document.getElementById("zone-score");
   pill.textContent = `${res.score}/100`;
@@ -577,6 +702,22 @@ function apriScheda(zona) {
   const verdictEl = document.getElementById("zone-verdict");
   verdictEl.textContent = res.verdict;
   verdictEl.style.borderLeftColor = res.color;
+
+  // Box previsioni 5 giorni
+  const forecastBox = document.getElementById("forecast-box");
+  if (currentMode === "live" && res.forecast) {
+    const f = res.forecast;
+    let notaF = "tempo stabile";
+    if (f.rainSum >= 20) notaF = "ottima pioggia in arrivo per la prossima settimana!";
+    else if (f.rainSum >= 8) notaF = "qualche pioggia utile in vista";
+    else if (f.maxWind >= 45) notaF = `attenzione a raffiche fino a ${f.maxWind} km/h`;
+    else if (f.minTemp <= 1) notaF = `freddo in arrivo (min ${f.minTemp.toFixed(1)} °C)`;
+
+    forecastBox.textContent = `🌦️ Prossimi 5 giorni: ${f.rainSum} mm previsti (${f.minTemp.toFixed(0)}°/${f.maxTemp.toFixed(0)} °C) — ${notaF}`;
+    forecastBox.classList.remove("hidden");
+  } else {
+    forecastBox.classList.add("hidden");
+  }
 
   document.getElementById("stat-rain").textContent = `${res.rainTot} mm (${res.rainWindow} utili)`;
   document.getElementById("stat-temp").textContent = `${res.avgTemp} °C`;
@@ -602,6 +743,10 @@ function apriScheda(zona) {
     `;
     chart.appendChild(col);
   });
+
+  // Link navigatore Google Maps / Apple Mappe
+  const navBtn = document.getElementById("btn-navigate");
+  navBtn.href = `https://www.google.com/maps/dir/?api=1&destination=${zona.lat},${zona.lon}`;
 
   if (zona.isSecret) {
     document.getElementById("zone-coords").textContent =
