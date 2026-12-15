@@ -1,4 +1,4 @@
-const CACHE_NAME = "fungoradar-v1";
+const CACHE_NAME = "fungoradar-v2";
 const CORE_ASSETS = [
   "./",
   "./index.html",
