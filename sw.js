@@ -1,10 +1,11 @@
-const CACHE_NAME = "fungoradar-v2";
+const CACHE_NAME = "fungoradar-v3";
 const CORE_ASSETS = [
   "./",
   "./index.html",
   "./style.css",
   "./app.js",
   "./manifest.json",
+  "./icon.png",
   "./icon.svg"
 ];
 
@@ -24,7 +25,6 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
-// Strategia Network-First: prende sempre i dati freschi se c'è rete, usa la cache se nel bosco non prende
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
