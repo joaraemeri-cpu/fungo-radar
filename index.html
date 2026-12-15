@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FungoRadar Emilia-Romagna</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">🍄</span>
+      <div>
+        <h1>FungoRadar ER</h1>
+        <p class="subtitle" id="data-subtitle">Caricamento dati meteo...</p>
+      </div>
+    </div>
+
+    <div class="mode-switch" role="group" aria-label="Periodo dati">
+      <button id="btn-live" class="mode-btn active" type="button">Oggi</button>
+      <button id="btn-archive" class="mode-btn" type="button">🕰️ Ottobre</button>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <label for="species-select" class="toolbar-label">Specie:</label>
+    <select id="species-select" class="species-select">
+      <option value="auto">Automatico (Stagione)</option>
+      <option value="porcini">Porcini (Boletus)</option>
+      <option value="finferli">Finferli / Galletti</option>
+      <option value="marzuoli">Marzuoli (Dormienti)</option>
+      <option value="prugnoli">Prugnoli / Spugnole</option>
+    </select>
+    <div class="legend" aria-label="Legenda punteggio">
+      <span class="dot green"></span>Ottimo
+      <span class="dot yellow"></span>Medio
+      <span class="dot red"></span>Fermo
+    </div>
+  </div>
+
+  <main class="map-wrapper">
+    <div id="map"></div>
+    <div id="loading-pill" class="loading-pill">Scarico dati Open-Meteo...</div>
+
+    <!-- Scheda zona -->
+    <section id="zone-card" class="zone-card hidden" aria-live="polite">
+      <button id="close-card" class="close-btn" aria-label="Chiudi scheda">✕</button>
+
+      <div class="card-header">
+        <div>
+          <h2 id="zone-name">Nome Zona</h2>
+          <p id="zone-meta" class="zone-meta">Provincia · Quota · Habitat</p>
+        </div>
+        <div id="zone-score" class="score-pill">--</div>
+      </div>
+
+      <p id="zone-verdict" class="verdict"></p>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <span class="stat-label">Pioggia 14gg</span>
+          <strong id="stat-rain">--</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Temp. media</span>
+          <strong id="stat-temp">--</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Suolo (umid. / T)</span>
+          <strong id="stat-soil">--</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Raffiche vento</span>
+          <strong id="stat-wind">--</strong>
+        </div>
+      </div>
+
+      <div class="chart-section">
+        <div class="chart-header">
+          <span>Pioggia giornaliera (mm)</span>
+          <span class="chart-hint">Verde = finestra d'oro (5-14gg fa)</span>
+        </div>
+        <div id="rain-chart" class="rain-chart"></div>
+      </div>
+
+      <div class="coords" id="zone-coords"></div>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

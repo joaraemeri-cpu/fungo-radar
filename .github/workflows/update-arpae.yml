@@ -1,0 +1,32 @@
+name: Aggiorna Open Data ARPAE
+
+on:
+  schedule:
+    # Ogni giorno alle 06:30 ora italiana (05:30 UTC)
+    - cron: "30 5 * * *"
+  workflow_dispatch: # Ti permette di avviarlo subito a mano con un clic
+
+permissions:
+  contents: write
+
+jobs:
+  update-arpae:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Scarica il repository
+        uses: actions/checkout@v4
+
+      - name: Imposta Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Scarica dati ufficiali ARPAE ERG5
+        run: python scripts/fetch_arpae.py
+
+      - name: Salva data/arpae-er.json se aggiornato
+        run: |
+          git config user.name "FungoRadar Bot"
+          git config user.email "bot@fungoradar.local"
+          git add data/arpae-er.json
+          git diff --staged --quiet || (git commit -m "Aggiorna dati ARPAE ERG5" && git push)
