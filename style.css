@@ -36,11 +36,15 @@ body {
   justify-content: space-between;
   flex-wrap: nowrap;
   gap: 6px;
-  padding: 10px 10px 8px 10px;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 10px 10px 10px;
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
   z-index: 1000;
+}
+
+html.ios-standalone .topbar {
+  padding-top: max(calc(env(safe-area-inset-top, 59px) + 14px), 74px);
 }
 
 .brand {
@@ -83,17 +87,17 @@ body {
   display: flex;
   align-items: center;
   flex-wrap: nowrap;
-  gap: 5px;
+  gap: 6px;
   flex-shrink: 0;
 }
 
 .icon-btn {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   border: 1px solid var(--border);
   background: var(--surface-light);
-  font-size: 0.9rem;
+  font-size: 0.95rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -116,9 +120,9 @@ body {
   border: none;
   background: transparent;
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   font-weight: 600;
-  padding: 5px 8px;
+  padding: 6px 9px;
   border-radius: 999px;
   white-space: nowrap;
   cursor: pointer;
