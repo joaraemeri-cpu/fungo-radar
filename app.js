@@ -5,7 +5,7 @@ const PERSONALIZZAZIONE = {
   nomeApp: "Fungo-Radar Sandrino",
   titoloAuguri: "Buon Natale Papà!",
   messaggioAuguri:
-    "Quest'anno ti ho costruito una piccola app tutta tua per tenere d'occhio pioggia, terreno, previsioni e vento sull'Appennino emiliano-romagnolo (con i dati ufficiali ARPAE) e salvare le tue fungaie segrete sul telefono. Adesso i boschi dormono, ma clicca \"🕰️ Ott\" in alto per provarla subito su ottobre scorso!",
+    "Quest'anno ti ho costruito una piccola app tutta tua per tenere d'occhio pioggia, terreno, previsioni e vento sull'Appennino emiliano-romagnolo (con i dati ufficiali ARPAE) e salvare le tue fungaie segrete sul telefono. Adesso i boschi dormono, ma clicca \"🕰️ 2026\" in alto per esplorare tutto l'anno mese per mese!",
   firma: "Con tanto affetto — Buone raccolte per il 2027!"
 };
 
@@ -29,11 +29,27 @@ const ZONE_ER = [
   { id: "fumaiolo", nome: "Bagno di Romagna / Fumaiolo", prov: "FC", comuneArpae: "Bagno di Romagna", lat: 43.835, lon: 11.961, quota: 1050, habitat: "Faggete e castagneti" }
 ];
 
+const ARCHIVE_2026_PERIODS = {
+  "2026-01": { label: "Gennaio 2026", start: "2026-01-05", end: "2026-01-19" },
+  "2026-02": { label: "Febbraio 2026", start: "2026-02-05", end: "2026-02-19" },
+  "2026-03": { label: "Marzo 2026", start: "2026-03-05", end: "2026-03-19" },
+  "2026-04": { label: "Aprile 2026", start: "2026-04-05", end: "2026-04-19" },
+  "2026-05": { label: "Maggio 2026", start: "2026-05-05", end: "2026-05-19" },
+  "2026-06": { label: "Giugno 2026", start: "2026-06-05", end: "2026-06-19" },
+  "2026-07": { label: "Luglio 2026", start: "2026-07-05", end: "2026-07-19" },
+  "2026-08": { label: "Agosto 2026", start: "2026-08-05", end: "2026-08-19" },
+  "2026-09": { label: "Settembre 2026", start: "2026-09-05", end: "2026-09-19" },
+  "2026-10": { label: "Ottobre 2026", start: "2026-10-05", end: "2026-10-19" },
+  "2026-11": { label: "Novembre 2026", start: "2026-11-05", end: "2026-11-19" },
+  "2026-12": { label: "Dicembre 2026", start: "2026-11-26", end: "2026-12-10" }
+};
+
 const STORAGE_SPOTS_KEY = "fungoradar_secret_spots_v1";
 const STORAGE_GIFT_KEY = "fungoradar_gift_seen_v1";
 
 // Stato dell'app
 let currentMode = "live";
+let currentArchiveKey = "2026-10";
 let currentSpecies = "auto";
 let selectedZoneId = null;
 let arpaeData = null;
@@ -49,6 +65,8 @@ const card = document.getElementById("zone-card");
 const loadingPill = document.getElementById("loading-pill");
 const dataSubtitle = document.getElementById("data-subtitle");
 const harvestDayBar = document.getElementById("harvest-day-bar");
+const archiveBar = document.getElementById("archive-bar");
+const archiveMonthSelect = document.getElementById("archive-month-select");
 const btnLive = document.getElementById("btn-live");
 const btnArchive = document.getElementById("btn-archive");
 const speciesSelect = document.getElementById("species-select");
@@ -76,7 +94,7 @@ function aggiornaBarraGiorniER() {
   const oggi = new Date();
   const idx = oggi.getDay();
   const nomeGiorno = giorniSettimana[idx];
-  const consentitoClassico = [2, 4, 6, 0].includes(idx); // Mar, Gio, Sab, Dom
+  const consentitoClassico = [2, 4, 6, 0].includes(idx);
 
   if (consentitoClassico) {
     harvestDayBar.classList.add("ok");
@@ -264,8 +282,8 @@ btnDeleteSpot.addEventListener("click", () => {
 
 // Podio Top 3
 btnTop3.addEventListener("click", () => {
-  const oct = getOctoberArchiveRange();
-  const refDate = currentMode === "live" ? new Date() : oct.refDate;
+  const period = getActiveArchivePeriod();
+  const refDate = currentMode === "live" ? new Date() : period.refDate;
   const risultati = [];
 
   getAllZones().forEach((zona) => {
@@ -280,7 +298,7 @@ btnTop3.addEventListener("click", () => {
 
   document.getElementById("top3-subtitle").textContent = currentMode === "live"
     ? "Classifica attuale su Appennino e fungaie segrete:"
-    : `Classifica simulata su Ottobre ${oct.year}:`;
+    : `Classifica storica su ${period.label}:`;
 
   const listEl = document.getElementById("top3-list");
   listEl.innerHTML = "";
@@ -339,14 +357,14 @@ function mediaValida(arr) {
   return validi.reduce((a, b) => a + b, 0) / validi.length;
 }
 
-function getOctoberArchiveRange() {
-  const now = new Date();
-  const year = now.getMonth() >= 10 ? now.getFullYear() : now.getFullYear() - 1;
+function getActiveArchivePeriod() {
+  const item = ARCHIVE_2026_PERIODS[currentArchiveKey] || ARCHIVE_2026_PERIODS["2026-10"];
   return {
-    year,
-    start: `${year}-10-05`,
-    end: `${year}-10-19`,
-    refDate: new Date(`${year}-10-19T12:00:00`)
+    key: currentArchiveKey,
+    label: item.label,
+    start: item.start,
+    end: item.end,
+    refDate: new Date(`${item.end}T12:00:00`)
   };
 }
 
@@ -363,9 +381,15 @@ async function caricaArpae() {
   } catch (_) {}
 }
 
-// Scarica da Open-Meteo (14 giorni passati + oggi + 5 giorni di previsione)
+// Scarica da Open-Meteo (Live 14gg + 5gg previsione oppure Archivio storico 2026)
 async function caricaMeteo(mode) {
-  const mancanti = getAllZones().filter((z) => !weatherCache[mode][z.id]);
+  const period = getActiveArchivePeriod();
+  if (mode === "archive" && !weatherCache.archive[period.key]) {
+    weatherCache.archive[period.key] = {};
+  }
+  const cacheBucket = mode === "live" ? weatherCache.live : weatherCache.archive[period.key];
+
+  const mancanti = getAllZones().filter((z) => !cacheBucket[z.id]);
   if (mancanti.length === 0) {
     aggiornaInterfaccia();
     return;
@@ -373,7 +397,7 @@ async function caricaMeteo(mode) {
 
   loadingPill.textContent = mode === "live"
     ? "Scarico dati meteo (ARPAE + Open-Meteo)..."
-    : "Apro la Macchina del Tempo (Ottobre)...";
+    : `Carico storico ${period.label}...`;
   loadingPill.classList.remove("hidden");
 
   const lats = mancanti.map((z) => z.lat).join(",");
@@ -386,9 +410,8 @@ async function caricaMeteo(mode) {
       + `&hourly=soil_moisture_3_to_9cm,soil_temperature_6cm`
       + `&past_days=14&forecast_days=6&timezone=Europe%2FRome`;
   } else {
-    const oct = getOctoberArchiveRange();
     url = `https://archive-api.open-meteo.com/v1/archive?latitude=${lats}&longitude=${lons}`
-      + `&start_date=${oct.start}&end_date=${oct.end}`
+      + `&start_date=${period.start}&end_date=${period.end}`
       + `&daily=precipitation_sum,temperature_2m_max,temperature_2m_min,wind_gusts_10m_max,soil_moisture_0_to_7cm_mean,soil_temperature_0_to_7cm_mean`
       + `&timezone=Europe%2FRome`;
   }
@@ -411,7 +434,6 @@ async function caricaMeteo(mode) {
       }
 
       if (mode === "live") {
-        // I primi 15 giorni (0..14) sono gli ultimi 14gg + oggi; gli ultimi 5 (15..19) sono la previsione
         const pastCount = 15;
         const dates = (d.time || []).slice(0, pastCount);
         const rain = (d.precipitation_sum || []).slice(0, pastCount).map((v) => v ?? 0);
@@ -432,7 +454,7 @@ async function caricaMeteo(mode) {
           soilTemp = mediaValida(item.hourly.soil_temperature_6cm?.slice(0, pastHours).slice(-48));
         }
 
-        weatherCache.live[zona.id] = {
+        cacheBucket[zona.id] = {
           dates,
           rain,
           tMax,
@@ -451,7 +473,7 @@ async function caricaMeteo(mode) {
         const soilMoisture = mediaValida(d.soil_moisture_0_to_7cm_mean?.slice(-4));
         const soilTemp = mediaValida(d.soil_temperature_0_to_7cm_mean?.slice(-4));
 
-        weatherCache.archive[zona.id] = {
+        cacheBucket[zona.id] = {
           dates: d.time || [],
           rain: (d.precipitation_sum || []).map((v) => v ?? 0),
           tMax: (d.temperature_2m_max || []).map((v) => v ?? 0),
@@ -475,7 +497,10 @@ async function caricaMeteo(mode) {
 }
 
 function getMeteoZona(zona) {
-  const base = weatherCache[currentMode]?.[zona.id];
+  const period = getActiveArchivePeriod();
+  const base = currentMode === "live"
+    ? weatherCache.live?.[zona.id]
+    : weatherCache.archive?.[period.key]?.[zona.id];
   if (!base) return null;
 
   const infoArpae = currentMode === "live" && zona.comuneArpae
@@ -573,7 +598,6 @@ function calcolaIndice(zona, meteo, specieScelta, refDate) {
   if ((mese === 11 || mese === 12) && quota > 1100) pQuota = -5;
   if (specie === "marzuoli" && quota < 700) pQuota = -6;
 
-  // Bonus/malus esposizione versante per fungaie segrete
   let pAspect = 0;
   if (zona.aspect === "Nord") {
     if (mese >= 7 && mese <= 9) pAspect = 5;
@@ -609,9 +633,9 @@ function calcolaIndice(zona, meteo, specieScelta, refDate) {
 
   let verdict = "";
   if (specie === "riposo") {
-    verdict = `Bosco in riposo invernale (min ${minRecent.toFixed(1)} °C). Tocca "🕰️ Ott" in alto per vedere l'app accendersi su una vera buttata autunnale!`;
+    verdict = `Bosco in riposo invernale (min ${minRecent.toFixed(1)} °C). Scegli un altro mese dal menu 2026 o prova i marzuoli a marzo!`;
   } else if (fuoriStagione) {
-    verdict = `Fuori stagione per i ${profilo.nome.toLowerCase()} in questo mese. Prova un'altra specie o attiva "🕰️ Ott" in alto.`;
+    verdict = `Fuori stagione per i ${profilo.nome.toLowerCase()} in questo mese. Prova un'altra specie o cambia mese del 2026.`;
   } else if (score >= 70) {
     verdict = `Ottime condizioni per ${profilo.nome.toLowerCase()}: ${Math.round(rainWindow)} mm nella finestra d'oro, terreno umido e temperature giuste. Zona da controllare!`;
   } else if (score >= 45) {
@@ -648,15 +672,15 @@ function calcolaIndice(zona, meteo, specieScelta, refDate) {
 }
 
 function aggiornaInterfaccia() {
-  const oct = getOctoberArchiveRange();
-  const refDate = currentMode === "live" ? new Date() : oct.refDate;
+  const period = getActiveArchivePeriod();
+  const refDate = currentMode === "live" ? new Date() : period.refDate;
 
   if (currentMode === "live") {
     dataSubtitle.textContent = arpaeData
       ? "Live · ✅ ARPAE ERG5 + Open-Meteo"
       : "Live · Open-Meteo (ultimi 14 gg)";
   } else {
-    dataSubtitle.textContent = `Macchina del Tempo · 5-19 Ott ${oct.year}`;
+    dataSubtitle.textContent = `Storico · ${period.label}`;
   }
 
   getAllZones().forEach((zona) => {
@@ -683,8 +707,8 @@ function apriScheda(zona) {
   const meteo = getMeteoZona(zona);
   if (!meteo) return;
 
-  const oct = getOctoberArchiveRange();
-  const refDate = currentMode === "live" ? new Date() : oct.refDate;
+  const period = getActiveArchivePeriod();
+  const refDate = currentMode === "live" ? new Date() : period.refDate;
   const res = calcolaIndice(zona, meteo, currentSpecies, refDate);
 
   document.getElementById("zone-name").textContent = zona.isSecret
@@ -696,14 +720,13 @@ function apriScheda(zona) {
     `~${zona.quota || "--"} m · ${zona.habitat}${aspectLabel} · Target: ${res.specieNome}`;
 
   const pill = document.getElementById("zone-score");
-  pill.textContent = `${res.score}/100`;
+  pill.innerHTML = `${res.score}<small>/100</small>`;
   pill.style.background = res.color;
 
   const verdictEl = document.getElementById("zone-verdict");
   verdictEl.textContent = res.verdict;
   verdictEl.style.borderLeftColor = res.color;
 
-  // Box previsioni 5 giorni
   const forecastBox = document.getElementById("forecast-box");
   if (currentMode === "live" && res.forecast) {
     const f = res.forecast;
@@ -744,7 +767,6 @@ function apriScheda(zona) {
     chart.appendChild(col);
   });
 
-  // Link navigatore Google Maps / Apple Mappe
   const navBtn = document.getElementById("btn-navigate");
   navBtn.href = `https://www.google.com/maps/dir/?api=1&destination=${zona.lat},${zona.lon}`;
 
@@ -757,7 +779,7 @@ function apriScheda(zona) {
       ? ` · Bilancio idrico ARPAE: ${res.arpaeBic > 0 ? "+" : ""}${res.arpaeBic} mm`
       : "";
     const fonte = currentMode === "archive"
-      ? "Archivio Open-Meteo ERA5"
+      ? `Archivio Open-Meteo ERA5 (${period.label})`
       : res.usaArpae
         ? `✅ ARPAE ERG5 (${arpaeData.updated_at}) + Open-Meteo`
         : "Open-Meteo (ARPAE in attesa)";
@@ -773,6 +795,7 @@ btnLive.addEventListener("click", () => {
   currentMode = "live";
   btnLive.classList.add("active");
   btnArchive.classList.remove("active");
+  archiveBar.classList.add("hidden");
   caricaMeteo("live");
 });
 
@@ -780,6 +803,12 @@ btnArchive.addEventListener("click", () => {
   currentMode = "archive";
   btnArchive.classList.add("active");
   btnLive.classList.remove("active");
+  archiveBar.classList.remove("hidden");
+  caricaMeteo("archive");
+});
+
+archiveMonthSelect.addEventListener("change", (e) => {
+  currentArchiveKey = e.target.value;
   caricaMeteo("archive");
 });
 

@@ -12,7 +12,7 @@
   </script>
 
   <!-- Configurazione PWA per Android e iPhone -->
-  <link rel="manifest" href="manifest.json?v=6" />
+  <link rel="manifest" href="manifest.json?v=7" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icon.png" />
   <meta name="theme-color" content="#1b271e" />
@@ -21,7 +21,7 @@
   <meta name="apple-mobile-web-app-title" content="FungoRadar" />
 
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="stylesheet" href="style.css?v=7" />
 </head>
 <body>
   <header class="topbar">
@@ -37,7 +37,7 @@
       <button id="btn-gift" class="icon-btn" type="button" title="Apri dedica di Natale" aria-label="Dedica di Natale">🎁</button>
       <div class="mode-switch" role="group" aria-label="Periodo dati">
         <button id="btn-live" class="mode-btn active" type="button">Oggi</button>
-        <button id="btn-archive" class="mode-btn" type="button">🕰️ Ott</button>
+        <button id="btn-archive" class="mode-btn" type="button">🕰️ 2026</button>
       </div>
     </div>
   </header>
@@ -51,6 +51,25 @@
       <option value="marzuoli">Marzuoli (Dormienti)</option>
       <option value="prugnoli">Prugnoli / Spugnole</option>
     </select>
+
+    <div id="archive-bar" class="archive-bar hidden">
+      <label for="archive-month-select" class="toolbar-label">Mese 2026:</label>
+      <select id="archive-month-select" class="species-select">
+        <option value="2026-01">Gennaio 2026 (5–19 Gen)</option>
+        <option value="2026-02">Febbraio 2026 (5–19 Feb)</option>
+        <option value="2026-03">Marzo 2026 (5–19 Mar · Marzuoli)</option>
+        <option value="2026-04">Aprile 2026 (5–19 Apr · Marzuoli)</option>
+        <option value="2026-05">Maggio 2026 (5–19 Mag · Prugnoli)</option>
+        <option value="2026-06">Giugno 2026 (5–19 Giu · Estivi)</option>
+        <option value="2026-07">Luglio 2026 (5–19 Lug · Alta quota)</option>
+        <option value="2026-08">Agosto 2026 (5–19 Ago · Finferli)</option>
+        <option value="2026-09">Settembre 2026 (5–19 Set · Porcini)</option>
+        <option value="2026-10" selected>Ottobre 2026 (5–19 Ott · Porcini)</option>
+        <option value="2026-11">Novembre 2026 (5–19 Nov · Tardivi)</option>
+        <option value="2026-12">Dicembre 2026 (26 Nov–10 Dic)</option>
+      </select>
+    </div>
+
     <div class="legend" aria-label="Legenda punteggio">
       <span><span class="dot green"></span>Ottimo</span>
       <span><span class="dot yellow"></span>Medio</span>
@@ -82,7 +101,7 @@
       <button id="close-card" class="close-btn" aria-label="Chiudi scheda">✕</button>
 
       <div class="card-header">
-        <div>
+        <div class="card-title-wrap">
           <h2 id="zone-name">Nome Zona</h2>
           <p id="zone-meta" class="zone-meta">Provincia · Quota · Habitat</p>
         </div>
@@ -194,6 +213,6 @@
   </div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

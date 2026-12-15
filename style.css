@@ -162,6 +162,13 @@ html.ios-standalone .topbar {
   min-width: 160px;
 }
 
+.archive-bar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .legend {
   width: 100%;
   display: flex;
@@ -335,8 +342,8 @@ html.ios-standalone .topbar {
 
 .close-btn {
   position: absolute;
-  top: 12px;
-  right: 12px;
+  top: 13px;
+  right: 13px;
   width: 30px;
   height: 30px;
   border: none;
@@ -344,20 +351,29 @@ html.ios-standalone .topbar {
   background: var(--surface-light);
   color: var(--text);
   font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
 }
 
 .card-header {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: 10px;
-  padding-right: 34px;
+  padding-right: 40px;
   margin-bottom: 10px;
 }
 
+.card-title-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
 .card-header h2 {
-  font-size: 1.08rem;
+  font-size: 1.06rem;
+  line-height: 1.25;
   margin-bottom: 3px;
 }
 
@@ -367,13 +383,25 @@ html.ios-standalone .topbar {
 }
 
 .score-pill {
-  min-width: 58px;
-  text-align: center;
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-shrink: 0;
+  white-space: nowrap;
+  min-width: 74px;
   font-weight: 800;
-  font-size: 1.05rem;
-  padding: 7px 10px;
+  font-size: 1.08rem;
+  line-height: 1;
+  padding: 8px 11px;
   border-radius: 12px;
   color: #101611;
+}
+
+.score-pill small {
+  font-size: 0.72rem;
+  font-weight: 700;
+  opacity: 0.8;
+  margin-left: 1px;
 }
 
 .verdict {
@@ -630,6 +658,10 @@ html.ios-standalone .topbar {
 }
 
 .top3-score {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  white-space: nowrap;
   font-weight: 800;
   font-size: 0.9rem;
   padding: 5px 9px;
